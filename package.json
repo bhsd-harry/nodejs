@@ -1,6 +1,6 @@
 {
 	"name": "@bhsd/nodejs",
-	"version": "1.2.1",
+	"version": "1.2.2",
 	"homepage": "https://github.com/bhsd-harry/nodejs#readme",
 	"bugs": {
 		"url": "https://github.com/bhsd-harry/nodejs/issues"
@@ -23,9 +23,9 @@
 	},
 	"devDependencies": {
 		"@bhsd/code-standard": "^5.1.0",
-		"@oxlint/migrate": "^1.89.0",
+		"@oxlint/migrate": "^1.90.0",
 		"eslint": "^10.14.0",
-		"oxlint": "^1.89.0",
+		"oxlint": "^1.90.0",
 		"typescript": "^6.0.3"
 	},
 	"engines": {

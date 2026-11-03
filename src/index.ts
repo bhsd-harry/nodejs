@@ -33,7 +33,13 @@ export const profile = async (callback: () => void | Promise<void>, dir: string)
 	session.connect();
 	await session.post('Profiler.enable');
 	await session.post('Profiler.start');
-	await callback();
+	try {
+		await callback();
+	} catch (e) {
+		await session.post('Profiler.stop');
+		session.disconnect();
+		throw e;
+	}
 	const {nodes} = (await session.post('Profiler.stop')).profile;
 	const useful = nodes.filter(
 			({callFrame: {url}, hitCount, children}) => url.startsWith('file:///')
@@ -69,9 +75,11 @@ export const profile = async (callback: () => void | Promise<void>, dir: string)
  * @param str 要输出的字符串
  */
 export const refreshStdout = (str: string): void => {
-	process.stdout.moveCursor(-process.stdout.columns, 0);
-	process.stdout.clearLine(0);
-	process.stdout.write(`\x1B[?7l${str}\x1B[?7h\r`);
+	if (process.stdout.isTTY) {
+		process.stdout.moveCursor(-process.stdout.columns, 0);
+		process.stdout.clearLine(0);
+		process.stdout.write(`\x1B[?7l${str}\x1B[?7h\r`);
+	}
 };
 
 /**
