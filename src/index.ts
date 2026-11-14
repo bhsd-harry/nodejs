@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {Session} from 'inspector/promises';
 import {styleText} from 'util';
+import {execSync} from 'child_process';
 import type {Profiler} from 'inspector';
 
 export * from './replace.js';
@@ -111,3 +112,15 @@ export const blue = (str: string): string => styleText('blue', str);
  * @param str 要显示的字符串
  */
 export const gray = (str: string): string => styleText('gray', str);
+
+/**
+ * 获取git邮箱
+ * @throws `Error` 未配置git邮箱
+ */
+export const getEmail = (): string => {
+	try {
+		return execSync('git config user.email', {encoding: 'utf8'}).trim();
+	} catch (e) {
+		throw new Error('Please configure your git email first!', {cause: e});
+	}
+};
