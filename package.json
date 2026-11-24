@@ -22,10 +22,10 @@
 		"test": "echo 'This package has no tests.'"
 	},
 	"devDependencies": {
-		"@bhsd/code-standard": "^5.1.0",
-		"@oxlint/migrate": "^1.92.0",
+		"@bhsd/code-standard": "^5.2.0",
+		"@oxlint/migrate": "^1.94.0",
 		"eslint": "^10.15.0",
-		"oxlint": "^1.92.0",
+		"oxlint": "^1.94.0",
 		"typescript": "^6.0.3"
 	},
 	"engines": {
