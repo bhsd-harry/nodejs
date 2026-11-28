@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import {Session} from 'inspector/promises';
+import {Session} from 'node:inspector/promises';
 import {styleText} from 'util';
 import {execSync} from 'child_process';
-import type {Profiler} from 'inspector';
+import type {Profiler} from 'node:inspector';
 
 export * from './replace.js';
 
@@ -123,4 +123,21 @@ export const getEmail = (): string => {
 	} catch (e) {
 		throw new Error('Please configure your git email first!', {cause: e});
 	}
+};
+
+/**
+ * 睡眠指定毫秒数，可通过返回的对象的skip方法提前结束睡眠
+ * @param ms 要睡眠的毫秒数
+ */
+export const sleepWithResolver = (ms: number): {promise: Promise<void>, skip(): void} => {
+	// oxlint-disable-next-line @typescript-eslint/no-invalid-void-type
+	const {promise, resolve} = Promise.withResolvers<void>(),
+		timer = setTimeout(resolve, ms);
+	return {
+		promise,
+		skip() {
+			clearTimeout(timer);
+			resolve();
+		},
+	};
 };
