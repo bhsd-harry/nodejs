@@ -32,42 +32,64 @@ const addTicks = (myTicks: Record<number, number>, positionTicks?: Profiler.Posi
 export const profile = async (callback: () => void | Promise<void>, dir: string): Promise<void> => {
 	const session = new Session();
 	session.connect();
-	await session.post('Profiler.enable');
-	await session.post('Profiler.start');
-	try {
-		await callback();
-	} catch (e) {
-		await session.post('Profiler.stop');
-		session.disconnect();
-		throw e;
-	}
-	const {nodes} = (await session.post('Profiler.stop')).profile;
-	const useful = nodes.filter(
-			({callFrame: {url}, hitCount, children}) => url.startsWith('file:///')
-				&& (hitCount || children),
-		),
-		summary: ProfileNode[] = [];
-	for (const {callFrame, hitCount, positionTicks} of useful) {
-		const existing = summary.find(
-				({callFrame: {scriptId, lineNumber, columnNumber}}) => callFrame.scriptId === scriptId
-					&& callFrame.lineNumber === lineNumber && callFrame.columnNumber === columnNumber,
-			),
-			myTicks: Record<number, number> = {};
-		addTicks(myTicks, positionTicks);
-		if (existing) {
-			if (hitCount) {
-				existing.hitCount = (existing.hitCount ?? 0) + hitCount;
-			}
-			addTicks(existing.positionTicks, positionTicks);
-		} else {
-			summary.push({callFrame, hitCount, positionTicks: myTicks});
+	if (typeof gc === 'function') {
+		// Heap profiling
+		await session.post('HeapProfiler.enable');
+		gc();
+		await session.post('HeapProfiler.startSampling', {samplingInterval: 16_384});
+		await session.post('HeapProfiler.startSampling');
+		try {
+			await callback();
+		} catch (e) {
+			await session.post('HeapProfiler.stopSampling');
+			session.disconnect();
+			throw e;
 		}
+		gc();
+		const {profile: heapProfile} = await session.post('HeapProfiler.stopSampling');
+		fs.writeFileSync(path.join(dir, 'prof.heapprofile'), JSON.stringify(heapProfile));
+	} else {
+		// CPU profiling
+		await session.post('Profiler.enable');
+		await session.post('Profiler.setSamplingInterval', {interval: 100});
+		await session.post('Profiler.start');
+		try {
+			await callback();
+		} catch (e) {
+			await session.post('Profiler.stop');
+			session.disconnect();
+			throw e;
+		}
+		const {profile: cpuProfile} = await session.post('Profiler.stop'),
+			{nodes} = cpuProfile,
+			useful = nodes.filter(
+				({callFrame: {url}, hitCount, children}) => url.startsWith('file:///')
+					&& (hitCount || children),
+			),
+			summary: ProfileNode[] = [];
+		for (const {callFrame, hitCount, positionTicks} of useful) {
+			const existing = summary.find(
+					({callFrame: {scriptId, lineNumber, columnNumber}}) => callFrame.scriptId === scriptId
+						&& callFrame.lineNumber === lineNumber && callFrame.columnNumber === columnNumber,
+				),
+				myTicks: Record<number, number> = {};
+			addTicks(myTicks, positionTicks);
+			if (existing) {
+				if (hitCount) {
+					existing.hitCount = (existing.hitCount ?? 0) + hitCount;
+				}
+				addTicks(existing.positionTicks, positionTicks);
+			} else {
+				summary.push({callFrame, hitCount, positionTicks: myTicks});
+			}
+		}
+		fs.writeFileSync(path.join(dir, 'prof.cpuprofile'), JSON.stringify(cpuProfile));
+		fs.writeFileSync(path.join(dir, 'prof.json'), `${JSON.stringify(useful, null, '\t')}\n`);
+		fs.writeFileSync(
+			path.join(dir, 'prof-summary.json'),
+			`${JSON.stringify(summary, null, '\t')}\n`,
+		);
 	}
-	fs.writeFileSync(path.join(dir, 'prof.json'), `${JSON.stringify(useful, null, '\t')}\n`);
-	fs.writeFileSync(
-		path.join(dir, 'prof-summary.json'),
-		`${JSON.stringify(summary, null, '\t')}\n`,
-	);
 	session.disconnect();
 };
 
@@ -135,7 +157,7 @@ export const sleepWithResolver = (ms: number): {promise: Promise<void>, skip(): 
 		timer = setTimeout(resolve, ms);
 	return {
 		promise,
-		skip() {
+		skip(): void {
 			clearTimeout(timer);
 			resolve();
 		},
