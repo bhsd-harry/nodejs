@@ -28,8 +28,9 @@ const addTicks = (myTicks: Record<number, number>, positionTicks?: Profiler.Posi
  * 进行性能分析，生成prof.json和prof-summary.json文件
  * @param callback 要分析的函数
  * @param dir 输出文件夹路径
+ * @param n 重复次数，默认1
  */
-export const profile = async (callback: () => void | Promise<void>, dir: string): Promise<void> => {
+export const profile = async (callback: () => void | Promise<void>, dir: string, n = 1): Promise<void> => {
 	const session = new Session();
 	session.connect();
 	if (typeof gc === 'function') {
@@ -53,6 +54,7 @@ export const profile = async (callback: () => void | Promise<void>, dir: string)
 		await session.post('Profiler.enable');
 		await session.post('Profiler.setSamplingInterval', {interval: 100});
 		await session.post('Profiler.start');
+		const start = performance.now();
 		try {
 			await callback();
 		} catch (e) {
@@ -60,6 +62,7 @@ export const profile = async (callback: () => void | Promise<void>, dir: string)
 			session.disconnect();
 			throw e;
 		}
+		const elapsed = performance.now() - start;
 		const {profile: cpuProfile} = await session.post('Profiler.stop'),
 			{nodes} = cpuProfile,
 			useful = nodes.filter(
@@ -89,6 +92,7 @@ export const profile = async (callback: () => void | Promise<void>, dir: string)
 			path.join(dir, 'prof-summary.json'),
 			`${JSON.stringify(summary, null, '\t')}\n`,
 		);
+		console.log(`Time per iteration: ${(elapsed / n).toFixed(2)}ms`);
 	}
 	session.disconnect();
 };
